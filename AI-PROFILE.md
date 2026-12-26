@@ -161,6 +161,7 @@
 - **博爱家园小程序全量功能梳理（2026-12-21）**：按「功能名称 + 用途说明」输出小程序端、后端服务、后台管理三部分的《博爱家园小程序及后端功能总结报告》（docs 下同时交付 md 与 docx），覆盖入组申请、项目援助、购药清单（善款流向）、银行卡变更、动态表单、捐赠资金与敏感字段权限等模块。
 - **友联网 · 多组织共享使用改造（2026-12-26）**：从会议纪要产出《需求文档》（AC-1.1~4.5、Q1~Q10），再按 P0 出《多组织底座改造方案》。核心设计：DB 列 `org_id` / Java 统一 `tenantOrgId`（避让既有 `orgId` = 药房 dept_id）；租户只取自会话而非请求头参数；读隔离显式 SQL + 写自动填充 + 静态门禁 + 双组织 IT，不做全量 SQL 改写；`switchOrg` 重算会话权限；品牌优先级 站点 > 组织 > 平台；Open 开关默认关闭，且关闭开关不可作为多组织数据已落库后的回滚手段。
 - **友联网 · SaaS 化评估与实施路线（2026-12-26）**：新增 `docs/系统多组织共享使用与品牌自定义-SaaS化评估与实施路线.md`。结论：适合做「受邀制行业多组织 SaaS」，**原地渐进改造**（单实例 + 共享库共享表 + `org_id` 行级隔离），不参考 GitHub 最高分项目重建——JeecgBoot 48.9k★、ruoyi-vue-pro 41.2k★ 均为通用底座/低代码脚手架，不含医疗援助/慈善资金/审核/动态表单领域逻辑，重建粗估 150–250 人日（3–5 倍）；ruoyi-vue-pro 的租户套餐模型仅作设计参考。阶段：S0 P0 底座验收 5–8（双组织 `OrgIsolationIT`、开态 AC、关态回归）→ S1 配置中心 12–18 → S2 运营与开通 SOP 8–12 → S3 多端品牌与小程序模板 6–8（每组织独立小程序 + 同后端；+1–2 人日/组织）→ S4 稳定性 6–8；合计 37–54 人日到 MVO；S5 会员预留 3–5（可选）；D1 技术栈升级（Boot 2.5/Java 8/Vue 2 已 EOL）30–50 单独立项不作前提。现状实查：P0 SQL（96 表 `org_id`、6 新表）与代码已落工作区、`check_org_sql.py` 0 违规、开关仍 false、无 `*Org*IT`——属「已写未验收」。
+- **友联网 · P0 多组织底座落地（2026-12-26）**：按改造方案完成 P0-A~P0-F 六批。638 条 Mapper SQL 显式 `org_id` 条件（含 `<include>` 展开后的 158 条漏网），`OrgWriteInterceptor` 按 `BoundSql.getParameterMappings()` 检测 `tenantOrgId` 并经 `TenantParameterMap` 注入会话组织，SQL 参数统一 `#{tenantOrgId,javaType=java.lang.Long,jdbcType=BIGINT}`（避免 `parameterType` 推导成 String/Integer 触发 ClassCastException）；36 条 LEFT JOIN 从表条件移入 ON 防退化。`check_org_sql.py --strict` 0 违规、`OrgIsolationIT` 双组织隔离与跨组织审计、全套 51+5 单测与 42 个 IT 通过；前端管理端组织/子系统切换、品牌配置与审计页 + 菜单 3400–3409；`@OrgAudit` 与会员占位落地。`platform.multi-org.enabled` 仍 false，待 Q1 默认组织确认与开态 AC 验收后开启。
 - **近期目标**：完善个人主页与档案内容；持续迭代燃料业务统一管控平台；推进《失衡》剩余分集（ep07–ep12）；落地友联网的会员等级 / 通道 / 培训准证体系，以及捐赠资金的"对外隔离·对内联动"改造。
 - **近期任务（随进度更新）**：
   - [ ] 为个人主页补充真实项目链接
@@ -175,7 +176,7 @@
   - [ ] 「客户类型 / 欠款 / 客户来源」三列要不要做：微店接口没有这几个字段，若要做需先定口径（流失按距今 N 天的 N 取多少、欠款按未付款还是货到付款），口径没定不硬造
   - [ ] 友联网通道认证审核上线三步：执行 `sql/2026-12-14_cert_audit_s0_base.sql`（若未跑过）→ 调一次 `POST /system/usertag/syncAllChannelTags` 补齐 11 条标签并用 `2026-12-14_cert_audit_channel_tag_gap_check.sql` 复核归零 → 备份 `credit_score` 后再开 `miniapp.channel.intent.enforce=true`（须先发小程序新版）
   - [ ] 友联网待补：审核页侧边栏待审红点（需改公共 Sidebar 布局）、`submitCert` 幂等与 `recalcCreditScore` 口径两个单测
-  - [ ] 友联网多组织 S0 收尾：补双组织 `OrgIsolationIT`、测试库幂等演练 P0 SQL + 校验 SQL 全 0、开态走 AC-1.*/AC-2.1–2.3/AC-4.1、确认 Q6/Q7/Q4
+  - [ ] 友联网多组织 S0 收尾：`OrgIsolationIT` 与静态门禁已过；待确认 Q1 默认组织名、预发开启 `platform.multi-org.enabled=true` 走 AC-1.*/AC-2.1–2.3/AC-4.1、确认 Q6/Q7/Q4
   - [ ] 持续沉淀工作中验证有效的新经验，回填本档案
 
 ## 维护规则
